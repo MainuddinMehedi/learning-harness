@@ -1,7 +1,66 @@
 import { input } from "@inquirer/prompts";
+import { styleText } from "node:util";
+import ora from "ora";
 
+const spinner = ora({ text: "thinking", color: "cyan", discardStdin: false });
+
+// export async function prompt() {
+//   const line = await input({ message: "you>" }).catch(() => process.exit(0));
+//   return line;
+// }
 export async function prompt() {
-  return await input({ message: "you> " }).catch(() => process.exit(0));
+  spinner.stop();
+  const line = await input({
+    message: "you> ",
+    theme: {
+      style: {
+        answer: (t: string) => styleText("dim", t),
+      },
+    },
+  }).catch(() => process.exit(0));
+  spinner.start();
+  return line;
+}
+
+// Streaming the ai's response with the ai> indication.
+let streaming = false;
+
+export function streamText(text: string): void {
+  if (!streaming) {
+    spinner.stop();
+    process.stdout.write("\nai>");
+    streaming = true;
+  }
+  process.stdout.write(styleText("cyan", text));
+}
+
+export function streamTextEnd(): void {
+  if (!streaming) return;
+  process.stdout.write("\n");
+  streaming = false;
+  spinner.start();
+}
+
+// Every line the agent prints comes through here, and its first mark decides its colour.
+export function log(line: string) {
+  // spinner.stop();
+  console.log(line.split("\n").map(paint).join("\n"));
+  // spinner.start();
+}
+
+function paint(part: string) {
+  const [, bar = "", text = ""] = /^(\s*│ )?(.*)$/.exec(part) ?? [];
+  const mark = text.trimStart();
+  const look = mark.startsWith("ai>")
+    ? styleText("cyan", text)
+    : mark.startsWith("↳")
+      ? styleText("yellow", text)
+      : mark.startsWith("·")
+        ? styleText("dim", text)
+        : mark.startsWith("!")
+          ? styleText("red", text)
+          : text;
+  return styleText("dim", bar) + look;
 }
 
 // Using raw node way.

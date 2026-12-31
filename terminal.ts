@@ -3,6 +3,23 @@ import { styleText } from "node:util";
 import ora from "ora";
 
 const spinner = ora({ text: "thinking", color: "cyan", discardStdin: false });
+export function startThinking(): void {
+  spinner.stop();
+  spinner.text = "thinknig";
+  spinner.start();
+}
+export function stopSpinner(): void {
+  spinner.stop();
+}
+export function startTool(name: string): void {
+  spinner.stop();
+  spinner.text = `running ${name}`;
+  spinner.start();
+}
+export function showToolCall(name: string, input: unknown): void {
+  spinner.stop();
+  log(`  ↳ ${name} ${JSON.stringify(input)}`);
+}
 
 // export async function prompt() {
 //   const line = await input({ message: "you>" }).catch(() => process.exit(0));
@@ -31,14 +48,22 @@ export function streamText(text: string): void {
     process.stdout.write("\nai>");
     streaming = true;
   }
+
   process.stdout.write(styleText("cyan", text));
+}
+
+export function streamTextBreak(): void {
+  if (!streaming) return;
+
+  process.stdout.write("\n");
 }
 
 export function streamTextEnd(): void {
   if (!streaming) return;
+
   process.stdout.write("\n");
   streaming = false;
-  spinner.start();
+  spinner.stop();
 }
 
 // Every line the agent prints comes through here, and its first mark decides its colour.

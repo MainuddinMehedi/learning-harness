@@ -1,6 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { TOOLS } from "./coding.ts";
+import { budget } from "./guardrails.ts";
 import {
+  beginAiResponse,
+  log,
   showToolCall,
   startThinking,
   startTool,
@@ -18,7 +21,14 @@ const tools = TOOLS.map((entry) => entry.definition);
 export async function runAgent(
   messages: Anthropic.MessageParam[],
 ): Promise<void> {
+  const used = budget();
+
   while (true) {
+    if (used.spent()) {
+      log(`\n! stopped after ${used}. Say "go on" for a fresh continuation.`);
+      return;
+    }
+
     startThinking();
 
     const stream = await client.messages.stream({
@@ -40,8 +50,20 @@ export async function runAgent(
 
     // After streaming ends, get the complete message to append to history
     const finalMessage = await stream.finalMessage();
+    const usedTokens =
+      finalMessage.usage.input_tokens + finalMessage.usage.output_tokens;
+
+    used.count(usedTokens);
+
     messages.push({ role: "assistant", content: finalMessage.content });
     // streamTextEnd(); // newline
+
+    if (finalMessage.stop_reason === "max_tokens") {
+      log("\n! the answer was cut off at the max_tokens");
+    }
+    if (finalMessage.stop_reason === "refusal") {
+      log("\n! the model declined this one");
+    }
 
     const toolUse = finalMessage.stop_reason === "tool_use";
 
@@ -56,10 +78,6 @@ export async function runAgent(
       return;
     }
 
-    // console.log(finalMessage.stop_reason);
-    // for (const block of finalMessage.content) {
-    //   if (block.type === "tool_use") console.log(block.name, block.input);
-    // }
     if (finalMessage.stop_reason !== "tool_use") {
       stopSpinner();
       return;
@@ -80,6 +98,7 @@ async function runTools(
     if (block.type !== "tool_use") continue;
 
     // log(`  ↳ ${block.name} ${JSON.stringify(block.input)}`);
+    beginAiResponse();
     showToolCall(block.name, block.input);
     startTool(block.name);
 

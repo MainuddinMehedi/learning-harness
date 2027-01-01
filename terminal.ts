@@ -1,11 +1,12 @@
-import { input } from "@inquirer/prompts";
+import { input, confirm as yesNo } from "@inquirer/prompts";
 import { styleText } from "node:util";
 import ora from "ora";
 
 const spinner = ora({ text: "thinking", color: "cyan", discardStdin: false });
+
 export function startThinking(): void {
   spinner.stop();
-  spinner.text = "thinknig";
+  spinner.text = "thinking";
   spinner.start();
 }
 export function stopSpinner(): void {
@@ -39,16 +40,31 @@ export async function prompt() {
   return line;
 }
 
+export async function confirm(question: string): Promise<boolean> {
+  spinner.stop();
+
+  const yes = await yesNo({
+    message: question,
+    default: false,
+  }).catch(() => process.exit(0));
+
+  spinner.start();
+  return yes;
+}
+
 // Streaming the ai's response with the ai> indication.
 let streaming = false;
 
-export function streamText(text: string): void {
-  if (!streaming) {
-    spinner.stop();
-    process.stdout.write("\nai>");
-    streaming = true;
-  }
+export function beginAiResponse(): void {
+  if (streaming) return;
 
+  spinner.stop();
+  process.stdout.write("\nai> ");
+  streaming = true;
+}
+
+export function streamText(text: string): void {
+  beginAiResponse();
   process.stdout.write(styleText("cyan", text));
 }
 
@@ -87,15 +103,3 @@ function paint(part: string) {
           : text;
   return styleText("dim", bar) + look;
 }
-
-// Using raw node way.
-// import { createInterface, Interface } from "node:readline/promises";
-//
-// const terminal: Interface = createInterface({
-//   input: process.stdin,
-//   output: process.stdout,
-// });
-//
-// export async function prompt(): Promise<string> {
-//   return await terminal.question("\nyou>> ").catch(() => process.exit(0));
-// }
